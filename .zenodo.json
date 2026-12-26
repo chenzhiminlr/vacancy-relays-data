@@ -1,0 +1,11 @@
+{
+  "title": "Glass structures, starting configurations, and LAMMPS input files for \"Vacancy relays suppress backward hopping in ion-conducting glasses\"",
+  "upload_type": "dataset",
+  "description": "<p>This folder contains the glass structures, the starting configurations of the isoconfigurational runs, and the LAMMPS input files used in the article.</p>",
+  "creators": [
+    {"name": "Chen, Zhimin"},
+    {"name": "Dawson, James A."}
+  ],
+  "access_right": "open",
+  "license": "cc-by-4.0"
+}
