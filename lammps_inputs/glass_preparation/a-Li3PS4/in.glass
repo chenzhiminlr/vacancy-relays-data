@@ -1,0 +1,75 @@
+variable taskid equal 0
+variable TempHi equal 1500
+variable pstart equal 0
+variable pstop equal 0
+variable rate equal round((${TempHi}-300)/(5)*4000)
+
+units           metal
+boundary        p p p
+atom_style      atomic
+
+neighbor        1.0 bin
+
+read_data       beta-Li3PS4.data
+pair_style      deepmd LiPS.pb
+pair_coeff      * *
+
+thermo_style    custom step temp pe ke etotal press vol lx ly lz density spcpu
+thermo          1000
+
+timestep        0.0005
+
+velocity    all create 10 4928459 dist gaussian units box
+
+fix 2 all npt temp 10 10 $(100*dt) iso 0 0 $(1000*dt)
+fix     3 all temp/berendsen 10 10 $(100*dt)
+
+run     30000
+unfix   2
+unfix   3
+
+fix     2 all npt temp 10 300 $(100*dt) iso 0 0 $(1000*dt)
+run     5000
+unfix   2
+
+fix     2 all npt temp 300 300 $(100*dt) iso 0 0 $(1000*dt)
+run     50000
+unfix   2
+
+write_data      300K${taskid}.dat
+write_restart   300K${taskid}.rest
+
+dump    3 all custom 1000 md_melt${taskid}.lammpstrj id type x y z
+
+fix 2 all npt temp 300 ${TempHi} $(100*dt) iso ${pstart} ${pstop} $(1000*dt)
+run 200000
+unfix   2
+undump  3
+
+fix 2 all npt temp ${TempHi} ${TempHi} $(100*dt) iso ${pstart} ${pstart} $(1000*dt)
+run 200000
+unfix   2
+
+write_data  melt${taskid}.dat
+write_restart   melt${taskid}.rest
+
+dump    3 all custom 1000 md_quench${taskid}.lammpstrj id type x y z
+
+fix 2 all npt temp ${TempHi} 300 $(100*dt) iso ${pstart} ${pstart} $(1000*dt)
+run ${rate}
+unfix   2
+undump  3
+
+fix 2 all npt temp 300 300 $(100*dt) iso 0 0 $(1000*dt)
+run 100000
+unfix   2
+
+write_data  glass${taskid}.dat
+write_restart   glass${taskid}.rest
+
+dump    3 all custom 1000 mdstat${taskid}.lammpstrj id type x y z
+
+fix     2 all nvt temp 300 300 $(100*dt)
+run     100000
+unfix   2
+undump  3

@@ -1,0 +1,23 @@
+units           metal
+atom_style      charge
+boundary        p p p
+read_restart    parent12ns_${tag}.restart
+reset_timestep  0
+include         potential_Li2SiO3.mod
+neighbor        2.0 bin
+neigh_modify    every 1 delay 0 check yes
+variable        stage string cool_${tag}_r${rate}
+include         monitor.mod
+timestep        0.001
+restart         500000 restart_cool_${tag}_r${rate}.a restart_cool_${tag}_r${rate}.b
+
+variable        t0 index 1500 1240 980 750 700
+variable        t1 index 1240 980 750 700 640
+label           segment
+variable        nseg equal round((${t0}-${t1})/${rate}*1000)
+fix             nvt all nvt temp ${t0} ${t1} 0.1
+run             ${nseg}
+unfix           nvt
+write_restart   cooled_T${t1}_${tag}_r${rate}.restart
+next            t0 t1
+jump            SELF segment

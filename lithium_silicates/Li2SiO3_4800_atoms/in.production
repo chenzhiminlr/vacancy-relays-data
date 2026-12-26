@@ -1,0 +1,30 @@
+units           metal
+atom_style      charge
+boundary        p p p
+if "${T} == 1500" then "variable start string parent12ns_${tag}.restart" else "variable start string cooled_T${T}_${tag}_r${rate}.restart"
+read_restart    ${start}
+reset_timestep  0
+include         potential_Li2SiO3.mod
+neighbor        2.0 bin
+neigh_modify    every 1 delay 0 check yes
+variable        stage string prod_${tag}_r${rate}_T${T}
+include         monitor.mod
+timestep        0.001
+
+if "${T} == 1500" then "variable nequil equal 200000" else "variable nequil equal 500000"
+fix             nvt all nvt temp ${T} ${T} 0.1
+run             ${nequil}
+unfix           nvt
+
+fix             nve all nve
+compute         msdLi Li msd
+compute         msdSi Si msd
+compute         msdO  O  msd
+fix             msdout all ave/time 1000 1 1000 c_msdLi[4] c_msdSi[4] c_msdO[4] file msd_${stage}.txt
+restart         500000 restart_${stage}.a restart_${stage}.b
+dump            dLi Li custom 1000 li_${stage}.lammpstrj id type xu yu zu
+dump_modify     dLi sort id format float %.4f first yes
+dump            dAll all custom 10000 all_${stage}.lammpstrj id type xu yu zu
+dump_modify     dAll sort id format float %.4f first yes
+run             ${nprod}
+write_restart   final_${stage}.restart

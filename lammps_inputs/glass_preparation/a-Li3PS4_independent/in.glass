@@ -1,0 +1,57 @@
+units          metal
+dimension      3
+boundary       p p p
+atom_style     atomic
+
+read_data      ../a-Li3PS4/beta-Li3PS4.data
+pair_style     deepmd pot.pb
+pair_coeff     * *
+
+neighbor       1.0 bin
+neigh_modify   every 1 delay 0 check yes
+timestep       0.0005
+reset_timestep 0
+
+velocity       all create 10 61000001 dist gaussian mom yes rot no
+thermo_style   custom step time temp pe ke etotal press vol lx ly lz density
+thermo         1000
+thermo_modify  lost error flush yes
+
+dump           d_all all custom 1000 traj_all.dump id type x y z xu yu zu
+dump_modify    d_all sort id format float %20.12g
+restart        20000 checkpoint_a.restart checkpoint_b.restart
+write_data     initial.data
+
+fix            prep all npt temp 10 10 0.05 iso 0 0 0.5
+run            30000
+unfix          prep
+
+fix            prep all npt temp 10 300 0.05 iso 0 0 0.5
+run            5000
+unfix          prep
+
+fix            prep all npt temp 300 300 0.05 iso 0 0 0.5
+run            50000
+write_data     at_300K.data
+unfix          prep
+
+fix            prep all npt temp 300 1500 0.05 iso 0 0 0.5
+run            200000
+write_data     melt_start.data
+unfix          prep
+
+fix            prep all npt temp 1500 1500 0.05 iso 0 0 0.5
+run            200000
+write_data     melt_end.data
+unfix          prep
+
+fix            prep all npt temp 1500 300 0.05 iso 0 0 0.5
+run            960000
+unfix          prep
+
+fix            prep all npt temp 300 300 0.05 iso 0 0 0.5
+run            100000
+write_data     glass.data
+write_restart  glass.restart
+unfix          prep
+undump         d_all

@@ -1,0 +1,53 @@
+variable        DATA       index ../../glass_structures/a-Li3PS4.data
+variable        POT        index pot.pb
+
+variable        T          index 600
+variable        SEED       index 65606
+variable        DT         index 0.001
+variable        T_EQ       index 100000
+variable        T_PROD     index 10000000
+variable        THERMO     index 5000
+variable        DUMP_LI    index 1000
+variable        DUMP_ALL   index 5000
+
+units           metal
+dimension       3
+boundary        p p p
+atom_style      atomic
+
+read_data       ${DATA}
+
+pair_style      deepmd ${POT}
+pair_coeff      * *
+
+neighbor        1.0 bin
+neigh_modify    every 1 delay 0 check yes
+
+group           li type 1
+
+compute         msd_li li msd com yes
+thermo_style    custom step temp pe ke etotal press vol &
+                c_msd_li[1] c_msd_li[2] c_msd_li[3] c_msd_li[4]
+thermo          ${THERMO}
+
+timestep        ${DT}
+
+velocity        all create ${T} ${SEED} dist gaussian mom yes rot yes
+
+fix             eq all nvt temp ${T} ${T} 0.1
+run             ${T_EQ}
+unfix           eq
+reset_timestep  0
+
+fix             prod all nvt temp ${T} ${T} 0.1
+
+dump            d_li li custom ${DUMP_LI} traj_li_${T}K.dump id type xu yu zu
+dump_modify     d_li sort id format float %20.12g
+
+dump            d_all all custom ${DUMP_ALL} traj_all_${T}K.dump id type x y z xu yu zu
+dump_modify     d_all sort id format float %20.12g
+
+run             ${T_PROD}
+unfix           prod
+
+write_data      final_${T}K.data

@@ -1,0 +1,49 @@
+units           metal
+atom_style      charge
+boundary        p p p
+read_restart    ${startfile}
+reset_timestep  0
+
+include         potential_Li2SiO3.mod
+neighbor        2.0 bin
+neigh_modify    every 1 delay 0 check yes
+variable        stage string ${label}
+include         monitor.mod
+timestep        0.001
+
+velocity        all create ${T} ${vseed} mom yes rot no dist gaussian
+
+group           host type 2 3
+compute         TLi Li temp
+compute         THost host temp
+compute_modify  TLi extra/dof 0
+compute_modify  THost extra/dof 3
+thermo_style    custom step time temp c_TLi c_THost pe ke etotal press c_patch f_patchavg
+thermo_modify   flush yes
+
+fix             nvtLi Li nvt temp ${T} ${T} 0.1
+fix_modify      nvtLi temp TLi
+fix             nvtHost host nvt temp ${T} ${T} 0.1
+fix_modify      nvtHost temp THost
+fix             mom0 all momentum 1000 linear 1 1 1
+run             ${nequil}
+unfix           mom0
+unfix           nvtLi
+unfix           nvtHost
+
+velocity        all zero linear
+
+fix             nve all nve
+compute         msdLi Li msd
+compute         msdSi Si msd
+compute         msdO  O  msd
+fix             msdout all ave/time 1000 1 1000 c_msdLi[4] c_msdSi[4] c_msdO[4] file msd_${stage}.txt
+restart         500000 restart_${stage}.a restart_${stage}.b
+dump            dLi Li custom 1000 li_${stage}.lammpstrj id type xu yu zu
+dump_modify     dLi sort id format float %.4f first yes
+dump            dAll all custom 10000 all_${stage}.lammpstrj id type xu yu zu
+dump_modify     dAll sort id format float %.4f first yes
+
+run             ${nprod}
+
+write_restart   final_${stage}.restart

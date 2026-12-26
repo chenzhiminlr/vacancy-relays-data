@@ -1,0 +1,43 @@
+units           metal
+atom_style      charge
+boundary        p p p
+read_data       glass_structures/300K.data
+include         potential_Li2Si2O5.mod
+neighbor        2.0 bin
+neigh_modify    every 1 delay 0 check yes
+timestep        0.001
+
+group           Li type 1
+group           Si type 2
+group           O  type 3
+
+thermo_style    custom step time temp pe ke etotal press
+thermo_modify   flush yes
+thermo          1000
+
+velocity        all create 300.0 ${seed} mom yes rot yes dist gaussian
+variable        nheat equal round((${T}-300)*1000)
+fix             nvt all nvt temp 300.0 ${T} 0.1
+run             ${nheat}
+unfix           nvt
+
+fix             nvt all nvt temp ${T} ${T} 0.1
+run             200000
+unfix           nvt
+
+fix             nve all nve
+run             20000
+unfix           nve
+
+reset_timestep  0
+compute         msdLi Li msd com yes
+compute         msdSi Si msd com yes
+compute         msdO  O  msd com yes
+fix             msdout all ave/time 1000 1 1000 c_msdLi[4] c_msdSi[4] c_msdO[4] file msd_T${T}.txt
+dump            dLi Li custom 1000 li_T${T}.lammpstrj id type xu yu zu
+dump_modify     dLi sort id format float %.5f
+dump            dAll all custom 10000 all_T${T}.lammpstrj id type xu yu zu
+dump_modify     dAll sort id format float %.5f
+fix             nvt all nvt temp ${T} ${T} 1.0
+run             4000000
+write_data      final_T${T}.data

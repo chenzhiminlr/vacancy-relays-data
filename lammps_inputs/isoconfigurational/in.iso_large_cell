@@ -1,0 +1,40 @@
+variable        DATA   index ../../starting_configurations/a-Li7La3Zr2O12/1ns.data
+variable        POT    index pot.pb
+variable        T      index 600
+variable        SEED   index 8000101
+variable        NSTEPS index 160000
+
+units           metal
+dimension       3
+boundary        p p p
+atom_style      atomic
+
+read_data       ${DATA}
+replicate       2 2 2
+
+pair_style      deepmd ${POT}
+pair_coeff      * *
+
+neighbor        1.0 bin
+neigh_modify    every 1 delay 0 check yes
+
+group           li type 1
+compute         msd_li li msd com yes
+thermo_style    custom step time temp pe ke etotal press c_msd_li[4]
+thermo          5000
+
+timestep        0.001
+
+velocity        all create ${T} ${SEED} dist gaussian mom yes rot yes
+
+fix             prod all nvt temp ${T} ${T} 0.1
+
+dump            d_li li custom 1000 traj_li.dump id type xu yu zu
+dump_modify     d_li sort id format float %20.12g
+
+dump            d_all all custom 5000 traj_all.dump id type x y z xu yu zu
+dump_modify     d_all sort id format float %20.12g
+
+run             ${NSTEPS}
+
+write_data      final.data

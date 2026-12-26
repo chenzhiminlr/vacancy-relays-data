@@ -1,0 +1,58 @@
+variable        DATA  index ../../../glass_structures/a-Li7La3Zr2O12.data
+variable        POT   index pot.pb
+variable        TMELT index 3000
+variable        SEED  index 20261001
+
+units           metal
+dimension       3
+boundary        p p p
+atom_style      atomic
+
+read_data       ${DATA}
+
+pair_style      deepmd ${POT}
+pair_coeff      * *
+
+neighbor        1.0 bin
+neigh_modify    every 1 delay 0 check yes
+
+thermo_style    custom step time temp pe ke etotal press vol lx ly lz density
+thermo          1000
+thermo_modify   lost error flush yes
+
+timestep        0.001
+reset_timestep  0
+variable        quench equal round((${TMELT}-300)/1.0*1000)
+
+velocity        all create ${TMELT} ${SEED} mom yes rot yes dist gaussian
+write_data      initial.data
+restart         50000 checkpoint_a.restart checkpoint_b.restart
+
+dump            d_melt all custom 10000 melt_all.dump id type xu yu zu
+dump_modify     d_melt sort id format float %20.12g
+
+fix             stage all nvt temp ${TMELT} ${TMELT} 0.1
+run             10000
+unfix           stage
+
+fix             stage all npt temp ${TMELT} ${TMELT} 0.1 iso 0 0 1.0
+run             100000
+unfix           stage
+undump          d_melt
+write_data      melt_end.data
+
+fix             stage all npt temp ${TMELT} 300 0.1 iso 0 0 1.0
+run             ${quench}
+unfix           stage
+write_data      quench_end.data
+
+fix             stage all npt temp 300 300 0.1 iso 0 0 1.0
+run             100000
+unfix           stage
+
+fix             stage all nvt temp 300 300 0.1
+run             100000
+unfix           stage
+
+write_data      glass.data
+write_restart   glass.restart

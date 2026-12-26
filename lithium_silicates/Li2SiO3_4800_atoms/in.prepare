@@ -1,0 +1,53 @@
+units           metal
+atom_style      charge
+boundary        p p p
+
+variable        L equal 37.104
+region          box block 0 ${L} 0 ${L} 0 ${L}
+create_box      3 box
+mass            1 6.941
+mass            2 28.0855
+mass            3 15.999
+create_atoms    2 random 800 ${s_si} box overlap 1.6 maxtry 500
+create_atoms    1 random 1600 ${s_li} box overlap 1.6 maxtry 500
+create_atoms    3 random 2400 ${s_o} box overlap 1.6 maxtry 500
+set             type 1 charge 0.87
+set             type 2 charge 2.4
+set             type 3 charge -1.38
+
+include         potential_Li2SiO3.mod
+neighbor        2.0 bin
+neigh_modify    every 1 delay 0 check yes
+
+thermo_style    custom step pe press c_patch
+thermo          1000
+min_modify      dmax 0.05
+minimize        1.0e-6 1.0e-8 2000 20000
+reset_timestep  0
+variable        stage string prep_${tag}
+include         monitor.mod
+
+timestep        0.001
+velocity        all create 3000.0 ${s_v} mom yes rot yes dist gaussian
+fix             nvt all nvt temp 3000.0 3000.0 0.1
+run             100000
+unfix           nvt
+
+fix             nvt all nvt temp 3000.0 1500.0 0.1
+run             150000
+unfix           nvt
+
+compute         msdLi Li msd
+compute         msdSi Si msd
+compute         msdO  O  msd
+fix             msdout all ave/time 10000 1 10000 c_msdLi[4] c_msdSi[4] c_msdO[4] file msd_equil1500_${tag}.txt
+dump            dEq all custom 10000 equil1500_${tag}.lammpstrj id type xu yu zu
+dump_modify     dEq sort id format float %.4f first yes
+restart         500000 restart_prep_${tag}.a restart_prep_${tag}.b
+fix             nvt all nvt temp 1500.0 1500.0 0.1
+run             4000000
+unfix           nvt
+undump          dEq
+unfix           msdout
+write_restart   parent1500_${tag}.restart
+write_data      parent1500_${tag}.data

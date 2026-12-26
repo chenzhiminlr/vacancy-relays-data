@@ -1,0 +1,24 @@
+units           metal
+atom_style      charge
+boundary        p p p
+read_restart    final_prod_${tag}_r0.1_T${T}.restart
+variable        n_extend index 16000000
+include         potential_Li2SiO3.mod
+neighbor        2.0 bin
+neigh_modify    every 1 delay 0 check yes
+variable        stage string ext_prod_${tag}_r0.1_T${T}
+include         monitor.mod
+timestep        0.001
+
+fix             nve all nve
+compute         msdLi Li msd
+compute         msdSi Si msd
+compute         msdO  O  msd
+fix             msdout all ave/time 1000 1 1000 c_msdLi[4] c_msdSi[4] c_msdO[4] file msd_${stage}.txt
+restart         500000 restart_${stage}.a restart_${stage}.b
+dump            dLi Li custom 1000 li_${stage}.lammpstrj id type xu yu zu
+dump_modify     dLi sort id format float %.4f first yes
+dump            dAll all custom 10000 all_${stage}.lammpstrj id type xu yu zu
+dump_modify     dAll sort id format float %.4f first yes
+run             ${n_extend}
+write_restart   final_${stage}.restart
